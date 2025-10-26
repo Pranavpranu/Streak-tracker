@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Super Streak Tracker</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Inter Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Custom scrollbar for history */
+        .history-container::-webkit-scrollbar {
+            width: 4px;
+        }
+        .history-container::-webkit-scrollbar-thumb {
+            background-color: #9ca3af; /* gray-400 */
+            border-radius: 2px;
+        }
+        .history-container::-webkit-scrollbar-track {
+            background-color: #f3f4f6; /* gray-100 */
+        }
+
+        /* Animated Progress Ring CSS (for visualization) */
+        .progress-ring-circle {
+            transition: stroke-dashoffset 0.5s ease-in-out;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 flex items-center justify-center min-h-screen p-4">
+
+    <!-- Main Container -->
+    <div id="app-container" class="w-full max-w-lg bg-white shadow-2xl rounded-xl p-6 md:p-8 space-y-6">
+
+        <h1 class="text-3xl font-extrabold text-indigo-700 text-center">
+            Super Streak Tracker
+        </h1>
+
+        <!-- Authentication Loading/Error Message -->
+        <div id="auth-status" class="text-center text-sm text-gray-500 mb-4">
+            Initializing application...
+        </div>
+
+        <!-- Streak Setup/Input (Conditional Display) -->
+        <div id="setup-view" class="p-6 bg-indigo-50 rounded-lg shadow-inner border border-indigo-200 hidden">
+            <h2 class="text-xl font-semibold text-indigo-800 mb-4">Define Your Streak Goal</h2>
+            <p class="text-sm text-indigo-600 mb-4">What habit do you want to maintain daily?</p>
+            <input type="text" id="goal-input" placeholder="e.g., Read for 30 minutes, 100 pushups"
+                   class="w-full p-3 border border-indigo-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500 transition duration-150">
+            <!-- NEW: Error message for input validation -->
+            <p id="goal-error" class="text-sm text-red-600 mt-1 hidden font-medium">Please enter a goal to start!</p>
+            <button id="start-streak-btn" disabled
+                    class="w-full mt-4 bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-xl transition duration-300 shadow-md hover:shadow-lg disabled:bg-gray-400 disabled:shadow-none disabled:cursor-not-allowed">
+                Start My Streak Today!
+            </button>
+        </div>
+
+        <!-- Main Tracker View (Conditional Display) -->
+        <div id="tracker-view" class="space-y-6 hidden">
+
+            <!-- Motivational Quote Modal -->
+            <div id="quote-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+                <div class="bg-red-50 p-6 rounded-xl shadow-2xl max-w-sm text-center border-4 border-red-300">
+                    <h3 class="text-2xl font-bold text-red-700 mb-3">Streak Broken!</h3>
+                    <p id="quote-text" class="italic text-gray-700 mb-4 text-lg"></p>
+                    <p class="text-sm text-gray-500 mb-4">But remember, every restart is a fresh opportunity. We've reset you so you can start Day 1 immediately!</p>
+                    <button id="close-quote-modal-btn" class="bg-red-600 hover:bg-red-700 text-white font-semibold py-2 px-4 rounded-lg transition">
+                        Got it, Let's Go!
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Current Streak Card & Visualization -->
+            <div class="p-6 bg-white rounded-xl shadow-lg border border-gray-200 text-center relative">
+                <p class="text-xs font-medium text-gray-500 uppercase tracking-wider mb-1">Current Goal</p>
+                <h2 id="current-goal-title" class="text-2xl font-extrabold text-indigo-800 mb-4"></h2>
+
+                <div class="flex items-center justify-center relative w-36 h-36 mx-auto mb-4">
+                    <!-- Progress Ring SVG -->
+                    <svg class="w-full h-full transform -rotate-90" viewBox="0 0 120 120">
+                        <circle class="text-gray-200" stroke-width="8" fill="transparent" r="50" cx="60" cy="60" stroke="currentColor"/>
+                        <circle id="progress-circle" class="progress-ring-circle text-green-500" stroke-width="8" fill="transparent" r="50" cx="60" cy="60" stroke="currentColor"
+                                stroke-linecap="round" style="stroke-dasharray: 314.16; stroke-dashoffset: 314.16;"/>
+                    </svg>
+                    <div class="absolute inset-0 flex items-center justify-center">
+                        <span id="streak-days" class="text-5xl font-black text-indigo-700">0</span>
+                    </div>
+                </div>
+                <p class="text-sm text-gray-500">Days In a Row</p>
+                <p id="streak-start-date" class="text-xs text-gray-400 mt-2"></p>
+            </div>
+
+            <!-- Action Buttons -->
+            <div id="action-buttons" class="flex flex-col space-y-3">
+                <button id="check-in-btn"
+                        class="w-full flex items-center justify-center bg-green-500 hover:bg-green-600 text-white font-bold py-3 rounded-xl transition duration-300 shadow-lg shadow-green-200 disabled:opacity-50" disabled>
+                        <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                        Check In for Today
+                </button>
+                <button id="break-streak-btn"
+                        class="w-full bg-red-100 hover:bg-red-200 text-red-600 font-semibold py-3 rounded-xl transition duration-300 border border-red-300">
+                    I Broke the Streak (Reset)
+                </button>
+                <button id="reset-app-btn"
+                        class="w-full text-sm text-gray-400 hover:text-gray-600 mt-4 transition">
+                    Change Goal
+                </button>
+            </div>
+
+            <!-- History Section (The "Graph") -->
+            <div class="pt-4">
+                <h3 class="text-xl font-semibold text-gray-700 mb-3 border-b pb-2">Streak History</h3>
+                <div id="history-list" class="history-container space-y-2 max-h-48 overflow-y-auto pr-2">
+                    <!-- History items will be inserted here -->
+                    <p id="no-history-message" class="text-gray-500 text-sm italic">No breaks or resets recorded yet. Keep going!</p>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Footer -->
+        <p id="user-id-display" class="text-xs text-center text-gray-300 pt-4 border-t border-gray-100">
+            <span class="font-semibold">User ID:</span> Loading...
+        </p>
+
+    </div>
+
+    <!-- Firebase SDKs -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot, getDoc, updateDoc, arrayUnion, serverTimestamp, setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Global variables provided by the environment
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+        let app, db, auth, userId;
+
+        // --- Utility Functions ---
+
+        /** Sets date object time to 00:00:00 for reliable day comparison across timezones. */
+        const resetTimeToMidnight = (date) => {
+            if (!date) return null;
+            const d = new Date(date);
+            d.setHours(0, 0, 0, 0);
+            return d;
+        };
+
+        const formatDate = (dateString) => {
+            if (!dateString) return 'N/A';
+            const date = new Date(dateString);
+            return date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+        };
+        
+        const getStreakDocRef = (db, appId, userId) => {
+            // Path: /artifacts/{appId}/users/{userId}/streaks/mainStreak
+            return doc(db, 'artifacts', appId, 'users', userId, 'streaks', 'mainStreak');
+        };
+
+        const isSameDay = (d1, d2) => {
+            if (!d1 || !d2) return false;
+            const date1 = resetTimeToMidnight(d1);
+            const date2 = resetTimeToMidnight(d2);
+            return date1.getTime() === date2.getTime();
+        };
+
+        const getDaysSince = (d) => {
+            if (!d) return Infinity; // Treat null date as infinite days passed
+            const today = resetTimeToMidnight(new Date());
+            const lastDate = resetTimeToMidnight(d);
+            
+            const diffTime = today.getTime() - lastDate.getTime();
+            // Calculate number of full 24-hour periods
+            const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+            
+            console.log(`[getDaysSince] Today: ${today.toISOString().split('T')[0]}, Last: ${lastDate.toISOString().split('T')[0]}, Days passed: ${diffDays}`);
+            return diffDays;
+        };
+
+        const motivationalQuotes = [
+            "It does not matter how slowly you go as long as you do not stop. - Confucius",
+            "Our greatest glory is not in never failing, but in rising every time we fall. - Confucius",
+            "The secret to getting ahead is getting started. - Mark Twain",
+            "You miss 100% of the shots you don't take. - Wayne Gretzky",
+            "Every day is a chance to begin again. Don't let a slip define your success."
+        ];
+
+        // --- UI Elements ---
+        const authStatusEl = document.getElementById('auth-status');
+        const setupViewEl = document.getElementById('setup-view');
+        const trackerViewEl = document.getElementById('tracker-view');
+        const goalInputEl = document.getElementById('goal-input');
+        const startStreakBtn = document.getElementById('start-streak-btn');
+        const goalErrorEl = document.getElementById('goal-error'); // NEW: Goal error element
+        const checkInBtn = document.getElementById('check-in-btn');
+        const breakStreakBtn = document.getElementById('break-streak-btn');
+        const resetAppBtn = document.getElementById('reset-app-btn');
+        const currentGoalTitleEl = document.getElementById('current-goal-title');
+        const streakDaysEl = document.getElementById('streak-days');
+        const streakStartDateEl = document.getElementById('streak-start-date');
+        const historyListEl = document.getElementById('history-list');
+        const userIdDisplayEl = document.getElementById('user-id-display');
+        const progressCircleEl = document.getElementById('progress-circle');
+        const quoteModalEl = document.getElementById('quote-modal');
+        const quoteTextEl = document.getElementById('quote-text');
+        const closeQuoteModalBtn = document.getElementById('close-quote-modal-btn');
+        const noHistoryMessageEl = document.getElementById('no-history-message');
+
+        // --- Streak Data Handling ---
+
+        let currentStreakData = null;
+
+        const updateProgressRing = (days) => {
+            const circumference = 314.16; // 2 * PI * 50 (radius)
+            const maxDaysForRing = 30; // Max days to show on ring visually (cycles every 30 days)
+            let progress = (days % maxDaysForRing) / maxDaysForRing;
+            if (days > 0 && progress === 0) progress = 1; // Show full ring for day 30, 60, etc.
+            const offset = circumference - (progress * circumference);
+            progressCircleEl.style.strokeDashoffset = offset;
+        };
+
+        const renderStreak = (data) => {
+            currentStreakData = data;
+
+            if (!data || !data.goal) {
+                // Show setup view
+                setupViewEl.classList.remove('hidden');
+                trackerViewEl.classList.add('hidden');
+                return;
+            }
+
+            // Show tracker view
+            setupViewEl.classList.add('hidden');
+            trackerViewEl.classList.remove('hidden');
+
+            const today = new Date();
+            const lastCheckInDateString = data.lastCheckInDate;
+            const daysSinceLastCheckIn = getDaysSince(lastCheckInDateString);
+
+            // 1. Update UI Text
+            currentGoalTitleEl.textContent = data.goal;
+            streakDaysEl.textContent = data.currentCount;
+            streakStartDateEl.textContent = `Started: ${formatDate(data.startDate)}`;
+            
+            // 2. Update Progress Ring
+            updateProgressRing(data.currentCount);
+
+            // 3. Update Check-in Button State
+            const isCheckedInToday = isSameDay(lastCheckInDateString, today);
+            
+            checkInBtn.disabled = isCheckedInToday;
+            checkInBtn.classList.remove('bg-red-500'); // Clean up any red coloring
+
+            if (isCheckedInToday) {
+                // State A: Checked in today
+                checkInBtn.textContent = 'Checked In Today!';
+                checkInBtn.classList.remove('bg-green-500', 'hover:bg-green-600');
+                checkInBtn.classList.add('bg-gray-400', 'cursor-default');
+                console.log("[Render] State A: Checked in today.");
+            } else if (daysSinceLastCheckIn === 1) {
+                // State B: Last check-in was yesterday, ready to advance
+                checkInBtn.textContent = 'Check In for Today';
+                checkInBtn.classList.add('bg-green-500', 'hover:bg-green-600');
+                checkInBtn.classList.remove('bg-gray-400', 'cursor-default');
+                checkInBtn.disabled = false;
+                console.log("[Render] State B: Ready to check in (Days Since: 1).");
+            } else if (daysSinceLastCheckIn > 1) {
+                // State C: Missed a day, streak is broken, force reset
+                checkInBtn.disabled = true;
+                checkInBtn.textContent = 'Streak Broken! Reset Below.';
+                checkInBtn.classList.remove('bg-green-500', 'hover:bg-green-600');
+                checkInBtn.classList.add('bg-red-500');
+                console.log(`[Render] State C: Streak broken (Days Since: ${daysSinceLastCheckIn}). Must reset.`);
+            } else {
+                 // State D: First check-in ever or after a break (currentCount 0)
+                checkInBtn.textContent = 'Check In for Today (Day 1)';
+                checkInBtn.classList.add('bg-green-500', 'hover:bg-green-600');
+                checkInBtn.classList.remove('bg-gray-400', 'cursor-default');
+                checkInBtn.disabled = false;
+                console.log("[Render] State D: Ready for Day 1 start.");
+            }
+            
+            // 4. Render History
+            renderHistory(data.history || []);
+        };
+
+        const renderHistory = (history) => {
+            historyListEl.innerHTML = '';
+            if (history.length === 0) {
+                noHistoryMessageEl.classList.remove('hidden');
+                historyListEl.appendChild(noHistoryMessageEl);
+                return;
+            } else {
+                noHistoryMessageEl.classList.add('hidden');
+            }
+
+            // Ensure history items that have serverTimestamp are converted to Date for sorting
+            const sortedHistory = history.map(item => ({
+                ...item,
+                // Handle Firebase Timestamp objects or strings
+                timestamp: item.timestamp?.toDate ? item.timestamp.toDate().getTime() : new Date(item.timestamp).getTime()
+            })).sort((a, b) => b.timestamp - a.timestamp); // Sort by newest first
+
+            sortedHistory.forEach(item => {
+                const date = formatDate(item.timestamp);
+                const element = document.createElement('div');
+                element.className = 'flex justify-between items-center p-3 bg-gray-50 rounded-lg border border-gray-200';
+                
+                let icon = '';
+                let text = '';
+                let color = '';
+
+                if (item.type === 'BREAK') {
+                    icon = '<svg class="w-5 h-5 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>';
+                    text = `Streak of <span class="font-bold text-red-700">${item.count}</span> days broken.`;
+                    color = 'text-red-600';
+                } else if (item.type === 'START') {
+                    icon = '<svg class="w-5 h-5 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path></svg>';
+                    text = `<span class="font-bold text-indigo-700">New streak</span> started: ${item.goal}`;
+                    color = 'text-indigo-600';
+                }
+
+                element.innerHTML = `
+                    <div class="flex items-center space-x-2">
+                        ${icon}
+                        <p class="text-sm ${color}">${text}</p>
+                    </div>
+                    <span class="text-xs text-gray-400">${date}</span>
+                `;
+                historyListEl.appendChild(element);
+            });
+        };
+
+        // --- Firestore Operations ---
+
+        const saveNewStreak = async () => {
+            goalErrorEl.classList.add('hidden');
+            const goal = goalInputEl.value.trim();
+            
+            // 1. Input Validation (NEW: Uses the dedicated error UI)
+            if (!goal) {
+                goalErrorEl.textContent = "Please enter a goal to start!";
+                goalErrorEl.classList.remove('hidden');
+                return;
+            }
+
+            // 2. Authentication Check (Should be handled by disabled button, but safe to check)
+            if (!db || !userId) {
+                authStatusEl.textContent = 'App is still loading. Please wait a moment and try again.';
+                console.error("DB not ready or User not authenticated on button click.");
+                return;
+            }
+
+            const docRef = getStreakDocRef(db, appId, userId);
+            const todayISO = new Date().toISOString();
+
+            const newStreakData = {
+                goal: goal,
+                startDate: todayISO,
+                lastCheckInDate: todayISO, // Start at Day 1
+                currentCount: 1,
+                history: [{
+                    type: 'START',
+                    goal: goal,
+                    timestamp: serverTimestamp() 
+                }]
+            };
+
+            try {
+                await setDoc(docRef, newStreakData);
+                console.log("New streak started successfully (Day 1).");
+            } catch (e) {
+                console.error("Error setting new streak: ", e);
+                authStatusEl.textContent = 'Error starting streak. Check console.';
+            }
+        };
+
+        const checkIn = async () => {
+            if (!db || !userId || !currentStreakData) return console.error("DB or Streak Data not ready.");
+
+            const lastCheckInDateString = currentStreakData.lastCheckInDate;
+            const todayISO = new Date().toISOString();
+            const docRef = getStreakDocRef(db, appId, userId);
+
+            // Double check if already checked in today (UI should prevent this)
+            if (isSameDay(lastCheckInDateString, todayISO)) {
+                console.warn("Attempted check-in twice today. Operation ignored.");
+                return;
+            }
+            
+            const daysSince = getDaysSince(lastCheckInDateString);
+
+            let newCount = 1; // Default for a new or restarted streak
+            
+            if (daysSince === 1) {
+                // If last check-in was exactly yesterday, we advance the count
+                newCount = currentStreakData.currentCount + 1;
+            } else if (daysSince > 1) {
+                // If it was more than 1 day ago, the streak is broken, we reset to 1
+                newCount = 1; 
+                // Note: The UI should enforce the user hits 'breakStreak' first for logging, 
+                // but this acts as a final safety reset.
+                console.warn("Check-in after missing a day detected. Resetting to Day 1.");
+            }
+            
+            try {
+                await updateDoc(docRef, {
+                    lastCheckInDate: todayISO,
+                    currentCount: newCount
+                });
+
+                console.log(`[CheckIn Success] New Streak: ${newCount}. Last check-in was ${daysSince} day(s) ago.`);
+            } catch (e) {
+                console.error("Error checking in: ", e);
+            }
+        };
+
+        const breakStreak = async () => {
+            if (!db || !userId || !currentStreakData) return console.error("DB or Streak Data not ready.");
+
+            const docRef = getStreakDocRef(db, appId, userId);
+
+            // 1. Show Motivational Quote
+            const quote = motivationalQuotes[Math.floor(Math.random() * motivationalQuotes.length)];
+            quoteTextEl.textContent = quote;
+            quoteModalEl.classList.remove('hidden');
+            // 2. Calculate "yesterday's" date to allow immediate check-in today (Day 1)
+            // This meets the user requirement: "start from the day before."
+            const yesterday = new Date();
+            yesterday.setDate(yesterday.getDate() - 1);
+            const yesterdayISO = yesterday.toISOString();
+
+            // 3. Log break event and reset streak
+            const historyEntry = {
+                type: 'BREAK',
+                count: currentStreakData.currentCount,
+                timestamp: serverTimestamp()
+            };
+
+            try {
+                await updateDoc(docRef, {
+                    // Reset streak count to 0 (next successful check-in will make it 1)
+                    currentCount: 0,
+                    // Set lastCheckInDate to YESTERDAY so a check-in TODAY makes it Day 1
+                    lastCheckInDate: yesterdayISO, 
+                    history: arrayUnion(historyEntry)
+                });
+                console.log("Streak broken, count reset to 0, last date set to yesterday.");
+            } catch (e) {
+                console.error("Error breaking streak: ", e);
+            }
+        };
+
+        const resetApp = async () => {
+            if (!db || !userId) return console.error("DB not ready.");
+            
+            const docRef = getStreakDocRef(db, appId, userId);
+
+            try {
+                // Clear the current goal, forcing the UI back to setup view
+                await updateDoc(docRef, {
+                    goal: null,
+                    startDate: null,
+                    lastCheckInDate: null,
+                    currentCount: 0
+                });
+                console.log("Goal cleared, returning to setup.");
+            } catch (e) {
+                // If doc doesn't exist, we still want to render the setup view
+                console.warn("Error clearing goal (may not exist), proceeding to setup.");
+                renderStreak(null);
+            }
+        };
+
+        // --- Main Initialization ---
+
+        const initializeFirebase = async () => {
+            if (!firebaseConfig) {
+                authStatusEl.textContent = 'Error: Firebase config not found.';
+                console.error('Firebase config not found.');
+                return;
+            }
+
+            try {
+                app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+                setLogLevel('debug'); // Enable detailed Firebase logs
+
+                await setPersistence(auth, browserLocalPersistence);
+
+                if (initialAuthToken) {
+                    await signInWithCustomToken(auth, initialAuthToken);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                onAuthStateChanged(auth, (user) => {
+                    if (user) {
+                        userId = user.uid;
+                        userIdDisplayEl.innerHTML = `<span class="font-semibold">User ID:</span> ${userId}`;
+                        authStatusEl.textContent = 'Authenticated. Loading data...';
+                        
+                        // NEW: Enable start button now that we have a user
+                        startStreakBtn.disabled = false;
+                        
+                        // Start listening for streak data once authenticated
+                        listenForStreakData();
+                    } else {
+                        authStatusEl.textContent = 'Not signed in.';
+                        startStreakBtn.disabled = true; // Keep button disabled if sign-in fails
+                        renderStreak(null); // Go to setup if somehow unauthenticated
+                    }
+                });
+
+            } catch (e) {
+                authStatusEl.textContent = `Authentication Error: ${e.message}`;
+                console.error("Firebase Initialization Error:", e);
+            }
+        };
+
+        const listenForStreakData = () => {
+            if (!db || !userId) return;
+
+            const docRef = getStreakDocRef(db, appId, userId);
+
+            onSnapshot(docRef, (docSnap) => {
+                if (docSnap.exists()) {
+                    const data = docSnap.data();
+                    renderStreak(data);
+                    authStatusEl.textContent = 'Data loaded successfully.';
+                } else {
+                    // Document does not exist, show setup view
+                    console.log("No streak data found, showing setup.");
+                    renderStreak(null);
+                    authStatusEl.textContent = 'Ready to set your first goal.';
+                }
+            }, (error) => {
+                console.error("Error listening to Firestore:", error);
+                authStatusEl.textContent = 'Error listening to data. Check console.';
+            });
+        };
+
+        // --- Event Listeners ---
+        startStreakBtn.addEventListener('click', saveNewStreak);
+        checkInBtn.addEventListener('click', checkIn);
+        breakStreakBtn.addEventListener('click', breakStreak);
+        resetAppBtn.addEventListener('click', resetApp);
+        closeQuoteModalBtn.addEventListener('click', () => {
+            quoteModalEl.classList.add('hidden');
+        });
+
+
+        // Initialize the app on window load
+        window.onload = initializeFirebase;
+
+    </script>
+</body>
+</html>
